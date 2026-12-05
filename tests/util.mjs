@@ -8,9 +8,12 @@ export const COLEGAS = pathToFileURL(join(root, "dist/claude/colegas.html")).hre
 export const RUIM = /\bundefined\b|\bNaN\b|\[object Object\]|Infinity/;
 
 /** Abre o painel e registra erros de JavaScript da página. */
-export async function abrir(page, url = PAINEL) {
+export async function abrir(page, url = PAINEL, { etapas = "todas" } = {}) {
   const erros = [];
   page.on("pageerror", (e) => erros.push(e.message));
+  // no celular o Atendimento abre uma etapa por vez; os testes antigos preenchem todas, então abrem com todas à vista
+  // (o modo de uma etapa por vez tem o seu próprio teste, em etapas.spec.mjs)
+  if (etapas) await page.addInitScript((v) => { try { if (!localStorage.getItem("mph_etapas_v1")) localStorage.setItem("mph_etapas_v1", JSON.stringify(v)); if (!localStorage.getItem("mph_listas_v1")) localStorage.setItem("mph_listas_v1", JSON.stringify("abertas")); } catch (e) {} }, etapas);
   await page.goto(url);
   return erros;
 }

@@ -657,6 +657,7 @@ async function atCopiaProximo(){
 addEventListener("keydown",e=>{if(e.key==="F2"&&ui.tab==="evolucao"){e.preventDefault();atCopiaProximo()}});
 function atEtapasAtualiza(){
   const bar=$("#atEtapas"); if(!bar) return;
+  if(atSanfona()) $$("#atCorpo .atsec.atfechada .atresumo").forEach(r=>{const x=r.closest("[data-etapa]");if(x)r.textContent=atResumoEtapa(x.dataset.etapa)});
   if(!atd.t0&&(atPac||[1,2,3,4].some(atEtapaMexida))) atd.t0=Date.now();
   atRelogio();
   AT_CAMPOS.forEach(([k])=>{const ta=$(`#atCorpo [data-atout="${k}"]`),ok=$(`#atCorpo [data-atcopok="${k}"]`);if(ta&&ok)ok.hidden=!(atd.cop[k]&&atd.cop[k]===ta.value)});
@@ -675,9 +676,44 @@ const AT_ESTREITA=matchMedia("(max-width:860px)");
 AT_ESTREITA.addEventListener?.("change",()=>{if(ui.tab==="evolucao"){const y=window.scrollY;renderEv();window.scrollTo(0,y)}});
 // altura do topo fixo, para a barra de etapas ficar logo abaixo
 try{const tp=$(".top");if(tp&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--toph",tp.offsetHeight+"px")).observe(tp)}catch(e){}
+// altura da barra de baixo (celular), para a faixa "Próximo" ficar colada nela
+try{const nv=$(".secnav");if(nv&&window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty("--navh",nv.getBoundingClientRect().height+"px")).observe(nv)}catch(e){}
+// celular: uma etapa aberta por vez; as outras viram uma linha com o resumo (toque abre). Preferência só deste aparelho.
+const AT_ETAPAS_LS="mph_etapas_v1";
+let atAberta=1;
+const atSanfonaPref=()=>lsGet(AT_ETAPAS_LS,"uma")==="todas"?"todas":"uma";
+const atSanfona=()=>AT_ESTREITA.matches&&atSanfonaPref()!=="todas";
+function atResumoEtapa(n){
+  const cs=(AT_ETAPAS.find(e=>e[0]===+n)||[])[2]||[];
+  const t=cs.map(k=>{const ta=$(`#atCorpo [data-atout="${k}"]`);return ta?ta.value.trim():""}).filter(Boolean).join(" · ").replace(/\s+/g," ");
+  return t?(t.length>80?t.slice(0,80)+"…":t):"vazio · toque para abrir";
+}
+function atSanfonaAplica(){
+  const el=$("#atCorpo"); if(!el) return;
+  const on=atSanfona(); el.classList.toggle("atsanfona",on);
+  $$("#atCorpo .atsec[data-etapa]").forEach(s=>{
+    const n=+s.dataset.etapa, h=s.querySelector(".sec-h"); if(n===7||!h) return;
+    const fecha=on&&n!==atAberta; s.classList.toggle("atfechada",fecha);
+    let r=h.querySelector(".atresumo");
+    if(!r){r=document.createElement("span");r.className="atresumo";h.appendChild(r);h.addEventListener("click",()=>{if(s.classList.contains("atfechada"))atAbreEtapa(n)})}
+    r.hidden=!fecha; if(fecha) r.textContent=atResumoEtapa(n);
+    if(on){h.setAttribute("role","button");h.setAttribute("aria-expanded",String(!fecha));h.tabIndex=fecha?0:-1;h.onkeydown=e=>{if(fecha&&(e.key==="Enter"||e.key===" ")){e.preventDefault();atAbreEtapa(n)}}}
+    else{["role","aria-expanded","tabindex"].forEach(x=>h.toggleAttribute(x,false));h.onkeydown=null}
+  });
+}
+function atAbreEtapa(n,rola=true){
+  atAberta=+n; atSanfonaAplica(); atMarcaEtapa();
+  // a barra de etapas rola de lado até a etapa aberta ficar à vista
+  const bar=$("#atEtapas"), b=bar&&bar.querySelector(`[data-atir="${n}"]`);
+  if(b){const br=b.getBoundingClientRect(), cr=bar.getBoundingClientRect(); bar.scrollBy({left:(br.left+br.width/2)-(cr.left+cr.width/2),behavior:"smooth"})}
+  const s=$(`#atCorpo [data-etapa="${n}"]`); if(!s||!rola) return;
+  if(s.tagName==="DETAILS") s.open=true;
+  s.scrollIntoView({behavior:"smooth",block:"start"});
+}
 // marca na barra (e na seção) a etapa que está no meio da tela; refeito também depois de cada redesenho
 function atMarcaEtapa(){
   const bar=$("#atEtapas"); if(!bar||ui.tab!=="evolucao") return;
+  if(atSanfona()){const at=String(atAberta);bar.querySelectorAll("[data-atir]").forEach(b=>b.toggleAttribute("aria-current",b.dataset.atir===at));$$("#atCorpo [data-etapa]").forEach(x=>x.classList.remove("atagora"));return}
   const lim=Math.max(bar.getBoundingClientRect().bottom+40,window.innerHeight*0.45); let atual=null;
   let melhor=-Infinity; $$("#atCorpo [data-etapa]").forEach(x=>{const t=x.getBoundingClientRect().top;if(t<=lim&&t>melhor){melhor=t;atual=x.dataset.etapa}});
   bar.querySelectorAll("[data-atir]").forEach(b=>b.toggleAttribute("aria-current",b.dataset.atir===atual));
@@ -724,7 +760,7 @@ function renderEv(){
   const outras=(atd.extras||[]).map(getItem).filter(Boolean);
   el.innerHTML=`
   ${atEdit?`<div class="ateditbar"><span class="note">Editando os padrões. Vale para os próximos atendimentos. Salve no alto.</span></div>`:""}
-  <nav class="atetapas${atOrdem()==="presc"?" ordem-presc":""}" id="atEtapas" aria-label="Etapas do atendimento"><button class="atrel" id="atRelogio" hidden aria-label="Relógio do atendimento: toque para mudar a meta"></button>${AT_ETAPAS.map(([n,r])=>`<button data-atir="${n}"${n===7?' data-int':""}><b>${atPos(n)}</b> ${r}</button>`).join("")}<button class="atedn" id="atOrdem" title="Alterna a ordem das etapas">${atOrdem()==="presc"?"Ordem: porta":"Ordem: MV"}</button><button class="atedn primary atprox" id="atProx" title="Copia o próximo campo ainda não copiado, na ordem do MV (tecla F2)">⧉ Próximo</button>${atEdit?`<button class="atedn primary" id="atEdSalva">Salvar padrões</button><button class="atedn" id="atEdSai">Cancelar</button>`:`<button class="atedn" id="atEdita" title="Editar os padrões do Atendimento">✎ Padrões</button>`}</nav>
+  <nav class="atetapas${atOrdem()==="presc"?" ordem-presc":""}" id="atEtapas" aria-label="Etapas do atendimento"><button class="atrel" id="atRelogio" hidden aria-label="Relógio do atendimento: toque para mudar a meta"></button>${AT_ETAPAS.map(([n,r])=>`<button data-atir="${n}"${n===7?' data-int':""}><b>${atPos(n)}</b> ${r}</button>`).join("")}<button class="atedn attodas" id="atTodas" title="No celular: mostrar todas as etapas abertas ou uma por vez">${atSanfonaPref()==="todas"?"Uma etapa por vez":"Ver todas"}</button><button class="atedn" id="atOrdem" title="Alterna a ordem das etapas">${atOrdem()==="presc"?"Ordem: porta":"Ordem: MV"}</button><button class="atedn primary atprox" id="atProx" title="Copia o próximo campo ainda não copiado, na ordem do MV (tecla F2)">⧉ Próximo</button>${atEdit?`<button class="atedn primary" id="atEdSalva">Salvar padrões</button><button class="atedn" id="atEdSai">Cancelar</button>`:`<button class="atedn" id="atEdita" title="Editar os padrões do Atendimento">✎ Padrões</button>`}</nav>
   ${it?`<div class="atextras"><span class="lbl">Outras queixas no mesmo paciente</span><div class="chips">${outras.map(c=>`<button class="chip" data-atrem="${esc(c.id)}" aria-pressed="true" style="--c:var(--${(CATS[c.cat]||CATS.outros).cor})">✓ ${esc(c.nome)} ✕</button>`).join("")}
     ${outras.length<2?`<div class="atbusca"><input class="inp" id="atAddQ" type="text" name="q-conduta-search" role="searchbox" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-form-type="other" placeholder="+ outra conduta (ex.: faringite, J02)" aria-label="Buscar outra conduta"><div class="atsug" id="atAddSug"></div></div>`:""}</div></div>`:""}
   ${cs.length?`<div class="atconds">${cs.map(c=>{const k=CATS[c.cat]||CATS.outros;return `<span class="cat" style="--c:var(--${k.cor})"><span class="dot"></span>${esc(c.nome)}</span>${c.cid?`<button class="cidtop" data-cpcid="${esc(c.cid)}" title="Copiar o CID">CID ${esc(c.cid)} <span>copiar</span></button>`:""}`}).join("")}</div>`:""}
@@ -819,6 +855,7 @@ function renderEv(){
   // a barra de etapas vai para a linha das abas do topo (fica sempre à vista sem ocupar uma faixa a mais)
   const bar=$("#atCorpo .atetapas"), tabs=$(".top .tabs");
   if(bar&&tabs){const v=$(".top .atetapas");if(v)v.remove();tabs.appendChild(bar);atEtapasAtualiza()}
+  atSanfonaAplica();
   atFocoVolta(foco);
   atMarcaEtapa();
 }
@@ -973,12 +1010,13 @@ function bindEv(it){
   box.querySelectorAll("[data-atre]").forEach(b=>b.onclick=()=>{delete atd.man[b.dataset.atre];if(atd.manBase)delete atd.manBase[b.dataset.atre];atAtualiza()});
   box.querySelectorAll("[data-atcp]").forEach(b=>b.onclick=()=>{const k=b.dataset.atcp,t=$(`#atCorpo [data-atout="${k}"]`).value;if(!t.trim()){toast("Campo vazio");return}copy(t,b).then(ok=>{if(!ok)return;atd.cop[k]=t;atEtapasAtualiza();atdSessaoLogo();pacSnapLogo()})});
   if($("#atProx")) $("#atProx").onclick=atCopiaProximo;
+  if($("#atTodas")) $("#atTodas").onclick=()=>{lsSet(AT_ETAPAS_LS,atSanfonaPref()==="todas"?"uma":"todas");const y=window.scrollY;renderEv();window.scrollTo(0,y);toast(atSanfonaPref()==="todas"?"Todas as etapas abertas":"Uma etapa aberta por vez")};
   if($("#atFecharSai")) $("#atFecharSai").onclick=()=>{atd.fechar=false;const y=window.scrollY;renderEv();window.scrollTo(0,y)};
   if($("#atOrdem")) $("#atOrdem").onclick=()=>{model.prefs=Object.assign({},model.prefs,{ordem:atOrdem()==="presc"?"mv":"presc"});saveModel();const y=window.scrollY;renderEv();window.scrollTo(0,y);toast(atOrdem()==="presc"?"Ordem da porta: HDA → prescrição → exame → hipótese → conduta → alta":"Ordem do MV: HDA → exame → hipótese → conduta → prescrição → alta")};
   if($("#atRelogio")) $("#atRelogio").onclick=()=>{const v=prompt(`Meta de tempo por atendimento, em minutos (fica amarelo 5 min antes e vermelho ao passar).\nDigite 0 para zerar o relógio agora.`,atMeta());if(v==null)return;const n=Math.round(+String(v).replace(",","."));
     if(n===0){atd.t0=Date.now();atRelogio();atdSessaoLogo();toast("Relógio zerado");return}
     if(!(n>=5&&n<=180)){toast("Use de 5 a 180 minutos");return}model.prefs=Object.assign({},model.prefs,{meta:n});saveModel();atRelogio();toast(`Meta: ${n} min por atendimento`)};
-  box.querySelectorAll("[data-atir]").forEach(b=>b.onclick=()=>{const sec=$(`#atCorpo [data-etapa="${b.dataset.atir}"]`);if(!sec)return;if(sec.tagName==="DETAILS")sec.open=true;sec.scrollIntoView({behavior:"smooth",block:"start"})});
+  box.querySelectorAll("[data-atir]").forEach(b=>b.onclick=()=>{if(atSanfona()){atAbreEtapa(b.dataset.atir);return}const sec=$(`#atCorpo [data-etapa="${b.dataset.atir}"]`);if(!sec)return;if(sec.tagName==="DETAILS")sec.open=true;sec.scrollIntoView({behavior:"smooth",block:"start"})});
   box.querySelectorAll("[data-cpcid]").forEach(cid=>cid.onclick=()=>copy(cid.dataset.cpcid,cid));
   // tirar ou pôr todos os sinais de alarme (no geral ou de uma conduta)
   box.querySelectorAll("[data-atori]").forEach(b=>b.onclick=()=>{const k=b.dataset.atori;atd.oriOff=Object.assign({},atd.oriOff);atd.oriOff[k]=!atd.oriOff[k];if(!atd.oriOff[k])delete atd.oriOff[k];b.setAttribute("aria-pressed",!atd.oriOff[k]);atAtualiza()});

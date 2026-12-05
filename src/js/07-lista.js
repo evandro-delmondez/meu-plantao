@@ -1,4 +1,9 @@
 /* ---------- list ---------- */
+// celular: listas longas (condutas e fichas) abrem com as categorias recolhidas; preferência só deste aparelho
+const LISTAS_LS="mph_listas_v1", listaAbertas=new Set();
+const listaRecolhe=()=>matchMedia("(max-width:860px)").matches&&lsGet(LISTAS_LS,"recolhidas")!=="abertas";
+const listaGrupo=(k,nome,cor,n,corpo)=>`<details class="catgrp" data-grp="${esc(k)}"${listaAbertas.has(k)?" open":""} style="--c:var(--${cor})"><summary class="lh cath"><span class="dot"></span>${esc(nome)}<span class="catn">${n}</span></summary>${corpo}</details>`;
+function listaGrupoBind(box){box.querySelectorAll("details.catgrp").forEach(d=>d.addEventListener("toggle",()=>{d.open?listaAbertas.add(d.dataset.grp):listaAbertas.delete(d.dataset.grp)}))}
 function renderCats(){
   const el=$("#cats");
   el.innerHTML=`<button class="chip" data-c="" aria-pressed="${!ui.cat}" style="--c:var(--ink)">Todas</button>`+
@@ -30,10 +35,15 @@ function renderList(){
     if(top.length) html+=`<div class="lh">Mais usadas</div>`+top.map(i=>row(i,`<span class="uses">${uso.counts[i.id]}×</span>`)).join("");
     
   }
-  if(!q&&!ui.cat){ let last=null; html+=items.map(([i])=>{let h="";if(i.cat!==last){last=i.cat;const c=CATS[i.cat];h=`<div class="lh cath" style="--c:var(--${c.cor})">${esc(c.nome)}</div>`}return h+row(i)}).join(""); }
+  if(!q&&!ui.cat&&listaRecolhe()){
+    const grupos=[]; for(const [i] of items){const g=grupos[grupos.length-1];if(g&&g.cat===i.cat)g.l.push(i);else grupos.push({cat:i.cat,l:[i]})}
+    html+=`<div class="lh">Todas, por categoria</div>`+grupos.map(g=>{const c=CATS[g.cat]||CATS.outros;return listaGrupo("c:"+g.cat,c.nome,c.cor,g.l.length,g.l.map(i=>row(i)).join(""))}).join("");
+  }
+  else if(!q&&!ui.cat){ let last=null; html+=items.map(([i])=>{let h="";if(i.cat!==last){last=i.cat;const c=CATS[i.cat];h=`<div class="lh cath" style="--c:var(--${c.cor})">${esc(c.nome)}</div>`}return h+row(i)}).join(""); }
   else html+=items.map(([i])=>row(i)).join("");
   $("#list").innerHTML=items.length?html:`<div class="empty">Nada encontrado. Crie uma nova prescrição abaixo.</div>`;
   $$("#list .item").forEach(b=>b.onclick=()=>{select(b.dataset.id)});
+  listaGrupoBind($("#list"));
 }
 function select(id){
   ui.sel=id;editing=false;confirmDel=false;saveUI();renderList();renderDetail();

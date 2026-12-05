@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.68.0 — 2026-12-05
+- **Atendimento enxuto no celular**: uma etapa aberta por vez; as outras viram uma linha com o resumo do que foi escrito (toque abre). O Atendimento vazio caiu de 16,6 para cerca de 5 telas. "Ver todas" volta ao modo antigo e fica lembrado no aparelho. No computador, nada muda.
+- **Barra de etapas** com nome e altura de dedo (40 px); a barra rola até a etapa aberta. O **cronômetro**, que aparecia esmagado como uma faixa cinza no celular, voltou.
+- **"Próximo"** virou uma faixa presa logo acima da barra de baixo, sem flutuar sobre os campos; a página reserva o espaço dela.
+- Botões e chips do Atendimento com no mínimo 40 px no celular; espaço vazio sob o nome do paciente removido.
+- **Busca do Início entende o plantão**: dicionário de palavras do dia a dia ("ardência ao urinar" → ITU, "dor no peito" → dor torácica, "virou o pé" → entorse, "chumbinho" → organofosforado…), CID pelo começo ("J03", "N39"), raiz da palavra ("vomitando" → vômitos) e palavras de apoio que só ordenam (idoso, criança, gestante, dedo…). O que você mais usa sobe um pouco. Banco de 25 frases em tests/busca.spec.mjs.
+- **Listas de condutas e fichas no celular** abrem por categoria, recolhidas, com a contagem; fixadas e mais usadas continuam no topo. A busca mostra tudo o que achou.
+
 ## 1.67.0 — 2026-11-21
 - **Lote 5 no ar**: 12 condutas novas conferidas — hemorragia subaracnóidea, delirium no idoso (4AT), trauma cervical, politrauma, sangramento em anticoagulado, neutropenia febril, lesão renal aguda, oclusão arterial aguda, intoxicação por cocaína, organofosforado, febre no lactente e farmacodermia (DRESS). Queixa nova "Trauma".
 - **Decisões 3 aplicadas**: epididimite sem vida sexual ativa com causa urinária → levofloxacino 500 mg 1x/dia por 10 dias após urocultura (EAU 2026); sangramento menor com INR ≥ 2 → vitamina K 10 mg EV (HC-FMUSP); mpox com atestado inicial de 7 dias até o PCR e tecovirimat por uso compassivo (NT 337/2023).

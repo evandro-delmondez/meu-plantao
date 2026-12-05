@@ -49,13 +49,18 @@ function renderMedList(){
   if(words.length){items=items.map(m=>{const h=medHay(m);if(!words.every(w=>h.includes(w)))return null;return [m,words.reduce((s,w)=>s+(norm(m.nome).includes(w)?3:1),0)]}).filter(Boolean).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
   $("#mcount").textContent=items.length+" medicaç"+(items.length===1?"ão":"ões");
   let html="",last=null;
+  const recolhe=!words.length&&!mui.grupo&&listaRecolhe(), grupos=[];
   for(const m of items){
     const g=MGRUPOS[m.grupo]||{nome:"Outras",cor:"slate"};
-    if(!words.length&&m.grupo!==last){last=m.grupo;html+=`<div class="lh cath" style="--c:var(--${g.cor})">${esc(g.nome)}</div>`}
-    html+=`<button class="item" role="listitem" data-mid="${m.id}" aria-current="${m.id===mui.sel}" style="--c:var(--${g.cor})"><span class="dot"></span><span class="n">${esc(m.nome)}${medMarcas(m).length?`<small class="mmarca">${esc(medMarcas(m).slice(0,3).join(", "))}${medMarcas(m).length>3?"…":""}</small>`:""}<small class="mcl">${esc(m.classe||"")}</small></span><span class="m">${(m.vias||[]).join(" · ")}</span></button>`;
+    if(!words.length&&!recolhe&&m.grupo!==last){last=m.grupo;html+=`<div class="lh cath" style="--c:var(--${g.cor})">${esc(g.nome)}</div>`}
+    if(recolhe&&(!grupos.length||grupos[grupos.length-1].k!==m.grupo)){grupos.push({k:m.grupo,g,h:""})}
+    const linha=`<button class="item" role="listitem" data-mid="${m.id}" aria-current="${m.id===mui.sel}" style="--c:var(--${g.cor})"><span class="dot"></span><span class="n">${esc(m.nome)}${medMarcas(m).length?`<small class="mmarca">${esc(medMarcas(m).slice(0,3).join(", "))}${medMarcas(m).length>3?"…":""}</small>`:""}<small class="mcl">${esc(m.classe||"")}</small></span><span class="m">${(m.vias||[]).join(" · ")}</span></button>`;
+    if(recolhe) grupos[grupos.length-1].h+=linha; else html+=linha;
   }
+  if(recolhe) html=grupos.map(x=>listaGrupo("m:"+x.k,x.g.nome,x.g.cor,(x.h.match(/data-mid=/g)||[]).length,x.h)).join("");
   $("#mlist").innerHTML=items.length?html:`<div class="empty">Nenhuma medicação encontrada.</div>`;
   $$("#mlist [data-mid]").forEach(b=>b.onclick=()=>selectMed(b.dataset.mid));
+  listaGrupoBind($("#mlist"));
 }
 function selectMed(id){mui.sel=id;saveMui();usoRecente("m:"+id);renderMedList();renderMedDetail();$("#tab-medicacoes").classList.add("show-detail");if(matchMedia("(max-width:860px)").matches)window.scrollTo({top:0})}
 function openMed(id){setTab("medicacoes");selectMed(id)}

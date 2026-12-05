@@ -22,7 +22,7 @@ const PAGINAS=[
 
 function indiceBusca(){
   const out=[];
-  for(const it of allItems()){const c=CATS[it.cat]||CATS.outros;out.push({g:"Condutas",cor:c.cor,t:it.nome,s:[c.nome,it.cid].filter(Boolean).join(" · "),h:norm([it.nome,it.sin,it.cid,c.nome].join(" ")),x:norm([it.casa,it.unidade].join(" ")),n:norm(it.nome),go:()=>abrirConduta(it.id)})}
+  for(const it of allItems()){const c=CATS[it.cat]||CATS.outros;out.push({g:"Condutas",id:it.id,cor:c.cor,t:it.nome,s:[c.nome,it.cid].filter(Boolean).join(" · "),h:norm([it.nome,it.sin,it.cid,c.nome].join(" ")),x:norm([it.casa,it.unidade].join(" ")),n:norm(it.nome),go:()=>abrirConduta(it.id)})}
   // remédio: nome, classe, nomes comerciais e apelidos pesam; o resto da ficha só entra com peso baixo
   for(const m of MEDS){const g=MGRUPOS[m.grupo]||{nome:"",cor:"slate"};out.push({g:"Medicações",cor:g.cor,t:m.nome,s:[m.classe,(m.vias||[]).join(" · ")].filter(Boolean).join(" · "),h:norm([m.nome,m.classe,m.subclasse,medMarcas(m).join(" "),(MALIAS[m.id]||[]).join(" "),g.nome].join(" ")),x:medHay(m),n:norm(m.nome),go:()=>openMed(m.id)})}
   for(const q of QUEIXAS) out.push({g:"Por queixa",cor:q.cor||"red",t:q.nome,s:"Sinais de alarme e caminhos",h:norm(q.nome+" "+q.id.replace(/-/g," ")+" queixa"),n:norm(q.nome),go:()=>{qSel=q.id;setTab("queixas");window.scrollTo({top:0})}});
@@ -39,17 +39,44 @@ let gAchados=[];
 // busca por início de palavra: "dente" não acha "acidente"; termos de até 3 letras (siglas: SCA, ITU, TEP) só como palavra inteira
 const BUSCA_VAZIAS=new Set(["de","do","da","dos","das","e","a","o","as","os","em","no","na","nos","nas","para","pra","com","sem","por","um","uma"]);
 const palavras=t=>(t||"").split(/[^a-z0-9]+/).filter(Boolean);
-const temPalavra=(lista,w)=>w.length<=3?lista.includes(w):lista.some(p=>p.startsWith(w));
+// CID (letra + números: J03, N39) vale pelo início, mesmo curto: "J03" acha J03.9
+const temPalavra=(lista,w)=>w.length<=3&&!/^[a-z]\d/.test(w)?lista.includes(w):lista.some(p=>p.startsWith(w));
+// a busca vira "unidades": cada palavra (ou frase do dicionário) com os termos que valem por ela
+function buscaUnidades(q){
+  const ws=palavras(norm(q)), out=[]; let i=0;
+  while(i<ws.length){
+    let ach=null;
+    for(const [f,t] of BUSCA_DIC_N){const fw=f.split(" ");if(fw.length<=ws.length-i&&fw.every((w,j)=>ws[i+j]===w)){ach=[fw.length,f,t];break}}
+    if(ach){out.push({alts:[...new Set([ach[1],...ach[2]])],opc:false});i+=ach[0];continue}
+    const w=ws[i++]; if(BUSCA_VAZIAS.has(w)) continue;
+    out.push(BUSCA_OPC[w]?{alts:[w,...BUSCA_OPC[w]],opc:true}:{alts:[w],opc:false,raiz:w.length>=7?w.slice(0,5):null});
+  }
+  if(out.length&&out.every(u=>u.opc)) out.forEach(u=>u.opc=false);
+  return out;
+}
+// nota de um termo num item: no começo do nome 5, no nome 3, nos sinônimos 1, no texto da prescrição 0,5
+function buscaNota(a,ph,pn,px,hs,ns){
+  if(a.includes(" ")) return ns.includes(" "+a)?5:hs.includes(" "+a)?2:px.length&&(" "+px.join(" ")).includes(" "+a)?0.5:0;
+  if(pn[0]&&pn[0].startsWith(a)&&!(a.length<=3&&pn[0]!==a&&!/^[a-z]\d/.test(a))) return 5;
+  if(temPalavra(pn,a)) return 3;
+  if(temPalavra(ph,a)) return 1;
+  if(px.length&&temPalavra(px,a)) return 0.5;
+  return 0;
+}
 function buscarTudo(q){
-  const words=palavras(norm(q)).filter(w=>!BUSCA_VAZIAS.has(w)); if(!words.length) return [];
-  // nome e sinônimos pesam mais; o texto da prescrição (x) só entra com peso baixo, para achar "adrenalina" → anafilaxia
+  const us=buscaUnidades(q); if(!us.length) return [];
+  const cont=(typeof uso!=="undefined"&&uso.counts)||{};
   return indiceBusca().map(x=>{
-    const ph=palavras(x.h), pn=palavras(x.n), px=x.x?palavras(x.x):[]; let s=0;
-    for(const w of words){
-      if(temPalavra(ph,w)) s+=pn[0]&&pn[0].startsWith(w)?5:temPalavra(pn,w)?3:1;
-      else if(temPalavra(px,w)) s+=0.5;
-      else return null;
+    const ph=palavras(x.h), pn=palavras(x.n), px=x.x?palavras(x.x):[], hs=" "+ph.join(" "), ns=" "+pn.join(" "); let s=0;
+    for(const u of us){
+      let m=Math.max(...u.alts.map(a=>buscaNota(a,ph,pn,px,hs,ns)));
+      // palavra comprida que não achou: tenta pela raiz ("vomitando" → vômitos), com peso menor
+      if(!m&&u.raiz) m=buscaNota(u.raiz,ph,pn,px,hs,ns)*0.6;
+      if(!m){if(u.opc) continue; return null}
+      s+=u.opc?m*0.5:m;
     }
+    // o que você mais usa sobe um pouco (só desempata; não passa na frente de um nome que bate)
+    if(x.id&&cont[x.id]) s+=Math.min(1.5,Math.log2(1+cont[x.id])*0.5);
     return [x,s]}).filter(Boolean).sort((a,b)=>b[1]-a[1]).map(a=>a[0]);
 }
 function renderBusca(){

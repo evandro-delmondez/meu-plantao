@@ -4,7 +4,7 @@ function novoPaciente(){
   // conduta, atendimento, checklist e edições temporárias da receita
   if(atPac) pacSnap();
   atTempoFecha(); if(typeof atExSugR!=="undefined") atExSugR=null;
-  atd=ATD_VAZIO(); atPac=null; atdSessaoApaga();
+  atd=ATD_VAZIO(); atPac=null; atdSessaoApaga(); atAberta=1;
   // a conduta (hipótese) é do paciente: o próximo começa sem ela (senão herda a hipótese na lista)
   $("#evCond").value=""; {const q=$("#atCondQ"),sg=$("#atCondSug");if(q)q.value="";if(sg)sg.innerHTML=""} Object.assign(pac,{idade:"",sexo:"",peso:"",cr:"",gest:false,pnc:false,dip:false,aine:false,sulfa:false}); ui.perfil=[];
   [chk,sess,scState,contasVal,rxSel,rxOut,hospInt].forEach(o=>Object.keys(o).forEach(k=>delete o[k]));

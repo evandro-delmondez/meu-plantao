@@ -3,6 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests",
   timeout: 60_000,
+  // no GitHub, teste que falha por tempo (gravar no aparelho e recarregar) roda de novo até 2 vezes e aparece como "flaky"; aqui no computador, não repete
+  retries: process.env.CI ? 2 : 0,
   fullyParallel: true,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: { trace: "retain-on-failure" },
